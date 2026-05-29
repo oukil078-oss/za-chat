@@ -36,12 +36,10 @@ export interface AuthUserPublic {
   username: string;
   presence: string;
   lastSeenAt: Date;
-  profile: {
-    displayName: string;
-    avatarUrl: string | null;
-    bio: string | null;
-    accentColor: string | null;
-  } | null;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  accentColor: string | null;
 }
 
 function toPublic(user: any): AuthUserPublic {
@@ -52,15 +50,12 @@ function toPublic(user: any): AuthUserPublic {
     username: user.username,
     presence: user.presence,
     lastSeenAt: user.lastSeenAt,
-    profile: user.profile
-      ? {
-          displayName: user.profile.displayName,
-          avatarUrl: user.profile.avatarUrl,
-          bio: user.profile.bio,
-          accentColor: user.profile.accentColor,
-        }
-      : null,
-  };
+    // flattened for the client (matches publicUser shape used elsewhere)
+    displayName: user.profile?.displayName ?? user.username,
+    avatarUrl: user.profile?.avatarUrl ?? null,
+    bio: user.profile?.bio ?? null,
+    accentColor: user.profile?.accentColor ?? null,
+  } as any;
 }
 
 async function issueTokens(userId: string, username: string, meta: SessionMeta) {
