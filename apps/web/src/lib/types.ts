@@ -56,6 +56,7 @@ export interface Conversation {
   id: string;
   type: 'DIRECT' | 'GROUP';
   title: string | null;
+  name?: string | null;
   avatarUrl: string | null;
   description: string | null;
   isPrivate: boolean;
