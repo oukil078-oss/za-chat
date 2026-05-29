@@ -3,13 +3,14 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
+import { attachRealtime } from './sockets';
 
 async function main() {
   const app = createApp();
   const server = http.createServer(app);
 
-  // Socket.IO realtime layer is attached in Milestone 3.
-  // import { attachRealtime } from './sockets'; attachRealtime(server);
+  // Socket.IO realtime layer
+  attachRealtime(server);
 
   server.listen(env.PORT, () => {
     logger.info(`Za-Chat API listening on :${env.PORT} (${env.NODE_ENV})`);
@@ -21,7 +22,6 @@ async function main() {
       await prisma.$disconnect();
       process.exit(0);
     });
-    // Force-exit if it hangs.
     setTimeout(() => process.exit(1), 10_000).unref();
   };
 

@@ -15,6 +15,7 @@ import usersRoutes from './modules/users/users.routes';
 import contactsRoutes from './modules/contacts/contacts.routes';
 import conversationsRoutes from './modules/conversations/conversations.routes';
 import messagesRoutes from './modules/messages/messages.routes';
+import groupsRoutes from './modules/groups/groups.routes';
 
 export function createApp(): Express {
   const app = express();
@@ -41,7 +42,7 @@ export function createApp(): Express {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
-  app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
+  app.use(pinoHttp({ logger, autoLogging: { ignore: () => true } }));
 
   app.use('/uploads', express.static(env.UPLOAD_DIR));
 
@@ -54,6 +55,7 @@ export function createApp(): Express {
   app.use('/api/contacts', contactsRoutes);
   app.use('/api/conversations', conversationsRoutes);
   app.use('/api/messages', messagesRoutes);
+  app.use('/api/groups', groupsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

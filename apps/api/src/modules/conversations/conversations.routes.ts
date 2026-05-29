@@ -5,6 +5,8 @@ import { requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import * as convoService from './conversations.service';
 import * as msgService from '../messages/messages.service';
+import { emitToConversation, emitToMembers } from '../../sockets/io';
+import { prisma } from '../../lib/prisma';
 
 const router = Router();
 router.use(requireAuth);
@@ -86,9 +88,19 @@ const sendSchema = z.object({
 router.post(
   '/:id/messages',
   validate(sendSchema),
-  asyncHandler(async (req, res) =>
-    ok(res, { message: await msgService.sendMessage(req.userId!, req.params.id, req.body) }, 201),
-  ),
+  asyncHandler(async (req, res) => {
+    const message = await msgService.sendMessage(req.userId!, req.params.id, req.body);
+    emitToConversation(req.params.id, 'message:new', { message, clientId: req.body.clientId });
+    const members = await prisma.conversationMember.findMany({
+      where: { conversationId: req.params.id, leftAt: null },
+      select: { userId: true },
+    });
+    emitToMembers(members.map((m) => m.userId), 'conversation:bump', {
+      conversationId: req.params.id,
+      lastMessage: message,
+    });
+    return ok(res, { message }, 201);
+  }),
 );
 
 router.post(
