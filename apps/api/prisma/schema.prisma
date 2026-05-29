@@ -1,0 +1,414 @@
+// ──────────────────────────────────────────────────────────
+// Za-Chat — Prisma schema
+// PostgreSQL · relational integrity · privacy-first contact graph
+// ──────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum ContactRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  VOICE
+  SYSTEM
+}
+
+enum AttachmentKind {
+  IMAGE
+  FILE
+  VOICE
+}
+
+enum NotificationType {
+  CONTACT_REQUEST
+  CONTACT_ACCEPTED
+  NEW_MESSAGE
+  GROUP_INVITE
+  MENTION
+  GROUP_UPDATE
+}
+
+enum PresenceStatus {
+  ONLINE
+  AWAY
+  OFFLINE
+}
+
+// ─────────────────────────── Users ───────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  phone        String   @unique
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // presence
+  presence   PresenceStatus @default(OFFLINE)
+  lastSeenAt DateTime       @default(now())
+
+  // relations
+  profile        UserProfile?
+  settings       UserSettings?
+  refreshTokens  RefreshToken[]
+  passwordResets PasswordReset[]
+
+  sentRequests     ContactRequest[] @relation("RequestSender")
+  receivedRequests ContactRequest[] @relation("RequestReceiver")
+
+  contactsOwned   Contact[] @relation("ContactOwner")
+  contactsOf      Contact[] @relation("ContactPeer")
+
+  blocksMade      Block[] @relation("Blocker")
+  blocksReceived  Block[] @relation("Blocked")
+
+  conversationsCreated Conversation[]       @relation("ConversationCreator")
+  memberships          ConversationMember[]
+  messages             Message[]
+  reactions            MessageReaction[]
+  readReceipts         ReadReceipt[]
+  deletedMessages      MessageDeletion[]
+
+  notifications     Notification[] @relation("NotificationRecipient")
+  notificationsFrom Notification[] @relation("NotificationActor")
+
+  auditLogs AuditLog[]
+
+  @@index([email])
+  @@index([username])
+  @@index([phone])
+  @@map("users")
+}
+
+model UserProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName String
+  avatarUrl   String?
+  bio         String?  @db.VarChar(280)
+  accentColor String?  // hex, for avatar fallback
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("user_profiles")
+}
+
+model UserSettings {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  theme                 String  @default("dark") // dark | light | system
+  notifyNewMessage      Boolean @default(true)
+  notifyContactRequest  Boolean @default(true)
+  notifyGroupInvite     Boolean @default(true)
+  notifyMentions        Boolean @default(true)
+  soundEnabled          Boolean @default(true)
+  browserNotifications  Boolean @default(false)
+  showReadReceipts      Boolean @default(true)
+  showLastSeen          Boolean @default(true)
+  showTypingIndicator   Boolean @default(true)
+  enterToSend           Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+
+  @@map("user_settings")
+}
+
+// ─────────────────────── Sessions / Tokens ───────────────────
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique // hashed refresh token
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("password_resets")
+}
+
+// ─────────────────── Contact / Friend graph ──────────────────
+
+model ContactRequest {
+  id         String               @id @default(cuid())
+  senderId   String
+  receiverId String
+  sender     User                 @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User                 @relation("RequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status     ContactRequestStatus @default(PENDING)
+  message    String?              @db.VarChar(280)
+  createdAt  DateTime             @default(now())
+  respondedAt DateTime?
+
+  // Only one *active* pairing matters; we enforce duplicate prevention in app logic,
+  // but this unique pair guards against accidental duplicates for a given direction.
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+  @@index([senderId, status])
+  @@map("contact_requests")
+}
+
+// A symmetric contact is stored as two rows (owner -> peer) for fast per-user lookups.
+model Contact {
+  id        String   @id @default(cuid())
+  ownerId   String
+  peerId    String
+  owner     User     @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  peer      User     @relation("ContactPeer", fields: [peerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, peerId])
+  @@index([ownerId])
+  @@map("contacts")
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+  @@map("blocks")
+}
+
+// ─────────────────── Conversations & Messages ────────────────
+
+model Conversation {
+  id          String           @id @default(cuid())
+  type        ConversationType
+  // For DIRECT conversations we store a deterministic key (sorted user ids)
+  // to guarantee a single conversation per pair.
+  directKey   String?          @unique
+  createdById String?
+  createdBy   User?            @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  // group fields (null for direct)
+  name             String?
+  description      String?  @db.VarChar(500)
+  avatarUrl        String?
+  isPrivate        Boolean  @default(true)
+  announcementOnly Boolean  @default(false)
+  inviteCode       String?  @unique
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastMessageAt DateTime?
+
+  members  ConversationMember[]
+  messages Message[]
+
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  id             String       @id @default(cuid())
+  conversationId String
+  userId         String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+  leftAt   DateTime?
+
+  // per-member conversation state
+  isPinned       Boolean   @default(false)
+  isArchived     Boolean   @default(false)
+  isMuted        Boolean   @default(false)
+  mutedUntil     DateTime?
+  lastReadAt     DateTime  @default(now())
+  unreadCount    Int       @default(0)
+  // soft "clear chat" — hide messages before this time for this member
+  clearedAt      DateTime?
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@index([conversationId])
+  @@map("conversation_members")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  type    MessageType @default(TEXT)
+  content String?     @db.Text
+
+  // reply threading
+  replyToId String?
+  replyTo   Message?  @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   Message[] @relation("MessageReply")
+
+  // system message metadata (membership changes, etc.)
+  systemEvent String?
+
+  editedAt        DateTime?
+  deletedForAll   Boolean   @default(false)
+  deletedForAllAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  attachments  MessageAttachment[]
+  reactions    MessageReaction[]
+  readReceipts ReadReceipt[]
+  deletions    MessageDeletion[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model MessageAttachment {
+  id        String         @id @default(cuid())
+  messageId String
+  message   Message        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  kind      AttachmentKind
+  url       String
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  width     Int?
+  height    Int?
+  durationSec Float?       // for voice notes
+  waveform  Json?          // sampled amplitudes for voice waveform UI
+  createdAt DateTime       @default(now())
+
+  @@index([messageId])
+  @@map("message_attachments")
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("message_reactions")
+}
+
+model ReadReceipt {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt    DateTime @default(now())
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@index([userId])
+  @@map("read_receipts")
+}
+
+// Per-user "delete for me" — hides a message for one member only.
+model MessageDeletion {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId])
+  @@map("message_deletions")
+}
+
+// ─────────────────────── Notifications ───────────────────────
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  actorId     String?
+  recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  type        NotificationType
+  title       String
+  body        String?
+  // generic linkage (conversationId, requestId, messageId…)
+  data        Json?
+  isRead      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  @@index([recipientId, isRead])
+  @@map("notifications")
+}
+
+// ─────────────────────────── Audit ───────────────────────────
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String?
+  entityId  String?
+  ip        String?
+  userAgent String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@map("audit_logs")
+}

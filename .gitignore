@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# env / secrets — NEVER commit
+.env
+.env.*
+!.env.example
+*.pem
+
+# builds
+dist/
+build/
+.next/
+out/
+coverage/
+
+# prisma
+apps/api/prisma/*.db
+
+# uploads (local dev storage)
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+
+# logs
+*.log
+npm-debug.log*
+logs/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
