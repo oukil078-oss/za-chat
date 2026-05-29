@@ -16,6 +16,10 @@ import contactsRoutes from './modules/contacts/contacts.routes';
 import conversationsRoutes from './modules/conversations/conversations.routes';
 import messagesRoutes from './modules/messages/messages.routes';
 import groupsRoutes from './modules/groups/groups.routes';
+import uploadsRoutes from './modules/uploads/uploads.routes';
+import notificationsRoutes from './modules/notifications/notifications.routes';
+import settingsRoutes from './modules/settings/settings.routes';
+import searchRoutes from './modules/search/search.routes';
 
 export function createApp(): Express {
   const app = express();
@@ -56,6 +60,10 @@ export function createApp(): Express {
   app.use('/api/conversations', conversationsRoutes);
   app.use('/api/messages', messagesRoutes);
   app.use('/api/groups', groupsRoutes);
+  app.use('/api/uploads', uploadsRoutes);
+  app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/settings', settingsRoutes);
+  app.use('/api/search', searchRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

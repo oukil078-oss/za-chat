@@ -108,4 +108,32 @@ router.post(
   asyncHandler(async (req, res) => ok(res, await msgService.markRead(req.userId!, req.params.id))),
 );
 
+router.get(
+  '/:id/media',
+  asyncHandler(async (req, res) => {
+    await convoService.requireMembership(req.userId!, req.params.id);
+    const attachments = await prisma.messageAttachment.findMany({
+      where: { message: { conversationId: req.params.id, deletedForAll: false } },
+      include: { message: { select: { senderId: true, createdAt: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return ok(res, {
+      media: attachments.map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        url: a.url,
+        fileName: a.fileName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+        width: a.width,
+        height: a.height,
+        durationSec: a.durationSec,
+        createdAt: a.createdAt,
+        senderId: a.message.senderId,
+      })),
+    });
+  }),
+);
+
 export default router;
