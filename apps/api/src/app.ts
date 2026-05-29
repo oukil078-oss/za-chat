@@ -11,6 +11,10 @@ import { apiLimiter } from './middleware/rateLimit';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { ok } from './lib/http';
 import authRoutes from './modules/auth/auth.routes';
+import usersRoutes from './modules/users/users.routes';
+import contactsRoutes from './modules/contacts/contacts.routes';
+import conversationsRoutes from './modules/conversations/conversations.routes';
+import messagesRoutes from './modules/messages/messages.routes';
 
 export function createApp(): Express {
   const app = express();
@@ -26,7 +30,6 @@ export function createApp(): Express {
   app.use(
     cors({
       origin(origin, cb) {
-        // allow same-origin / curl (no origin) and configured web origins
         if (!origin || env.CORS_ORIGINS.includes(origin)) return cb(null, true);
         return cb(new Error(`Origin ${origin} not allowed by CORS`));
       },
@@ -35,23 +38,23 @@ export function createApp(): Express {
   );
 
   app.use(compression());
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
 
-  // Static media (dev local storage). Authorization for private media added in M4.
   app.use('/uploads', express.static(env.UPLOAD_DIR));
 
-  // Health check (used by Render)
   app.get('/api/health', (_req, res) => ok(res, { status: 'ok', uptime: process.uptime() }));
   app.get('/', (_req, res) => ok(res, { name: 'Za-Chat API', version: '0.1.0' }));
 
-  // API routes
   app.use('/api', apiLimiter);
   app.use('/api/auth', authRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/contacts', contactsRoutes);
+  app.use('/api/conversations', conversationsRoutes);
+  app.use('/api/messages', messagesRoutes);
 
-  // 404 + error handling
   app.use(notFoundHandler);
   app.use(errorHandler);
 
