@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    @apply border-white/5;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-surface-0 text-zinc-100 antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  /* Light theme overrides */
+  .light body {
+    @apply bg-zinc-50 text-zinc-900;
+  }
+  ::selection {
+    @apply bg-brand-500/30 text-white;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-surface-2/70 backdrop-blur-xl border border-white/[0.06];
+  }
+  .light .glass {
+    @apply bg-white/70 border-black/[0.06];
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all
+           duration-200 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 hover:bg-brand-500 text-white shadow-[0_8px_24px_-12px_rgba(108,92,245,0.7)];
+  }
+  .btn-ghost {
+    @apply btn bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200;
+  }
+  .light .btn-ghost {
+    @apply bg-black/[0.04] hover:bg-black/[0.08] text-zinc-700;
+  }
+  .input {
+    @apply w-full rounded-xl bg-surface-2 border border-white/[0.08] px-4 py-3 text-sm
+           text-zinc-100 placeholder:text-zinc-500 transition-all
+           focus:outline-none focus:border-brand-500/60 focus:ring-2 focus:ring-brand-500/20;
+  }
+  .light .input {
+    @apply bg-white border-black/10 text-zinc-900 placeholder:text-zinc-400;
+  }
+  .card {
+    @apply rounded-2xl glass shadow-soft;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-white/10 rounded-full border-2 border-transparent bg-clip-padding;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-white/20;
+}
+
+/* Aurora gradient backdrop for landing/auth */
+.aurora {
+  background:
+    radial-gradient(60% 50% at 20% 10%, rgba(108, 92, 245, 0.18), transparent 60%),
+    radial-gradient(50% 50% at 80% 0%, rgba(236, 72, 153, 0.12), transparent 55%),
+    radial-gradient(60% 60% at 50% 100%, rgba(14, 165, 233, 0.12), transparent 60%);
+}
+
+/* Typing dots */
+.typing-dot {
+  @apply inline-block w-1.5 h-1.5 rounded-full bg-current;
+  animation: typing 1.2s infinite ease-in-out;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
